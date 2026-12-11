@@ -117,6 +117,18 @@ const nextConfig = {
 				permanent: true,
 				statusCode: 302,
 			},
+			{
+				source: "/mail",
+				destination: "mailto:contact@mjanglin.com",
+				permanent: true,
+				statusCode: 302,
+			},
+			{
+				source: "/email",
+				destination: "mailto:contact@mjanglin.com",
+				permanent: true,
+				statusCode: 302,
+			}
 		];
 	},
 };
