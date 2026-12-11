@@ -204,7 +204,7 @@ export const projects: Project[] = [
 	// add daily set project here
 	{
 		title: "Daily Set — A daily online puzzle game",
-		slug: "https://daily-set.fly.dev",
+		slug: "https://set.clxrity.xyz",
 		publishedAt: "2025-09-19",
 		mainImage: r2AssetPath("assets/daily-set-example.gif"),
 		preview:
