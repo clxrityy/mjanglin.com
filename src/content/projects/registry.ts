@@ -18,6 +18,18 @@ export type DocEntry = {
  */
 export const docs: DocEntry[] = [
 	{
+		slug: "topnetio",
+		load: () => import("./topnetio/index.mdx"),
+		links: [
+			{
+				kind: "repo",
+				label: "Source",
+				href: "https://github.com/clxrityy/topnetio",
+			},
+			{ kind: "site", label: "topnetio.com", href: "https://topnetio.com" },
+		],
+	},
+	{
 		slug: "aster",
 		load: () => import("./aster/index.mdx"),
 		links: [

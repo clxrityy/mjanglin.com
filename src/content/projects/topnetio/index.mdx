@@ -1,0 +1,174 @@
+import { r2AssetPath } from "@/utils/assets";
+
+{/* 📸 IMAGE PLACEHOLDER — hero. The file is ready at _assets/topnetio.png (1600×840); run `pnpm upload:assets` to put it on R2 as assets/topnetio.png */}
+<Figure
+  src={r2AssetPath("assets/topnetio.png")}
+  alt="The topnetio mark: a lowercase t drawn as two edges and a node"
+  width={1600}
+  height={840}
+  priority
+/>
+
+> describe the network around your projects once.
+> let the tool do the clicking.
+
+
+## Overview
+
+topnetio is how I manage the network around my projects: which services run on which machine, which hostnames reach them from the internet, and which services are allowed to talk to each other in private.
+
+All of that lives in a few plain TOML files in git. The `topnet` command reads them and works out what each server should actually run: a Docker Compose file per project, a small stack that runs Cloudflare's tunnel, and the tunnel's routes, DNS records and redirects.
+
+- **One place.** The whole picture fits in one folder you can read top to bottom.
+- **No open ports.** Traffic comes in through a Cloudflare Tunnel that the server dials out to, so the only open port is SSH.
+- **No secrets in the repo.** Secrets are written as references like `op://vault/item/field` and resolved from 1Password at deploy time.
+- **Private by default.** A service can reach another one only if the config says so.
+
+<RepoCard repo="clxrityy/topnetio" description="Declare services, routes and private edges once; render and apply them to your VPS." />
+
+## Why build it
+
+Every project I deploy ends up needing the same handful of things: a container, a hostname, maybe a database nobody else should touch, and a few secrets. And every time, that information ends up scattered:
+
+- **DNS records** in one dashboard,
+- **tunnel routes** in another,
+- **Compose files** on the server, edited over SSH,
+- **secrets** in `.env` files that I hope never got committed,
+- and the **reason** any of it is set up that way only in my head.
+
+It works until something breaks or I come back to a project months later. Then I'm reverse-engineering my own setup.
+
+
+### In plain terms
+
+| Without topnetio | With topnetio |
+| --- | --- |
+| Settings spread across dashboards, servers and `.env` files | One folder of TOML in git |
+| "Which ports are open on that box?" | Only SSH; everything public goes through the tunnel |
+| Any container can reach any other on the host | Only the connections you list exist |
+| Secrets copied around by hand | `op://` references, resolved at deploy time |
+| Changes made live, hoping for the best | Rendered, readable output before anything is touched |
+
+## The words it uses
+
+topnetio has a small vocabulary, and once it clicks the config reads like a sentence.
+
+- An **estate** is everything you run: the root `topnet.toml` with your hosts, your secrets manager and how the public reaches each host.
+- A **project** is a set of services deployed together on one host. Each one becomes one Compose file.
+- A **route** makes a service public on a hostname. It can also be a redirect, like `www` to the apex.
+- A **connect** is a private edge. `connects = ["db.pg"]` means "this service may reach the database's Postgres port", and nothing else may.
+
+{/* ✍️ YOUR WORDS — What does "estate" mean to you? Why that word, and not "infra" or "cluster"? (Also a good spot for where the name topnetio comes from.) */}
+
+## Ways to use it
+
+<Steps>
+
+### Install
+
+```bash
+curl -fsSL https://topnetio.com/install.sh | sh
+```
+
+There are also dnf and apt repositories, `cargo install topnet`, and a container image. All of them are on [the install page](https://topnetio.com/install/).
+
+### Start an estate
+
+```bash
+topnet init my-estate && cd my-estate
+```
+
+This writes a commented `topnet.toml` and one example project.
+
+### Describe a project
+
+Here is the real config for [hbd](https://hbd.clxrity.xyz), my Discord birthday bot. It's a Next.js app with a private Postgres database:
+
+```toml title="projects/hbd.toml"
+project = "hbd"
+host = "vps1"
+
+[services.db]
+image = "docker.io/library/postgres:17-alpine"
+ports = { pg = { port = 5432, scheme = "tcp" } }
+volumes = { data = "/var/lib/postgresql/data" }
+secrets = { POSTGRES_PASSWORD = "op://infra/hbd/postgres-password" }
+
+[services.web]
+build = { git = "https://github.com/clxrityy/clxrity.xyz.git", ref = "hbd" }
+ports = { http = { port = 3000, scheme = "http" } }
+routes = [{ hostname = "hbd.clxrity.xyz" }]
+connects = ["db.pg"]
+env = { PGHOST = "${db.pg.host}", PGPORT = "${db.pg.port}" }
+```
+
+The database has no route, so nothing outside the project can reach it. `connects = ["db.pg"]` gives the web app a private network to it, and `${db.pg.host}` fills in the database's private name.
+
+### Check it, then look at what it would do
+
+```bash
+topnet validate
+topnet render
+```
+
+`validate` reports every problem at once, with the file and the exact key. `render` writes everything each host would run into `.topnet/out/`, without touching any server. Secrets show up only as placeholders, so the output is safe to read and share.
+
+### Apply it (next)
+
+`topnet plan` and `topnet apply` are the next milestone. `plan` shows exactly what would change on each host and in Cloudflare, and `apply` makes it so over SSH and the Cloudflare API.
+
+</Steps>
+
+<Callout type="tip" title="See real output">
+  [topnetio.com/examples](https://topnetio.com/examples/) walks through three real projects on one server: this site, hbd and [Daily Set](https://set.clxrity.xyz). Every snippet of generated output on those pages is produced by the current compiler when the site is built, so it never goes stale.
+</Callout>
+
+{/* ✍️ YOUR WORDS — How do you actually use it day to day? Adding a new project, moving one between servers, the commands you run most, what your own estate repo looks like. */}
+
+## Ways to build on it
+
+`topnet` is a thin CLI over library crates, and they're meant to be built on.
+
+| Crate | What it does |
+| --- | --- |
+| `topnet-core` | The model: config schema, validation, provider traits and the compiler. No IO at all. |
+| `topnet-secrets` | Secret resolvers: 1Password (`op`), and a fake for tests. |
+| `topnet-providers` | Transports and ingress appliers. |
+| `topnet` | The CLI. |
+
+Because `topnet-core` does no IO, the whole pipeline runs in memory, from config files in to rendered files out. That makes it easy to embed and to test:
+
+```rust
+use std::path::Path;
+use topnet_core::{MemFiles, compile, load};
+
+let files = MemFiles::new().with("topnet.toml", "version = 1\n[hosts.vps1]\nssh = \"deploy@vps1\"\n");
+let estate = load(Path::new("topnet.toml"), &files).estate.expect("valid");
+let rendered = compile(&estate);
+```
+
+New secrets managers and ingress kinds plug in through the traits in `topnet_core::provider`. Register them, and the same `validate` and `render` flow picks them up.
+
+topnetio.com uses this itself. The site is built by a small generator in the repo that calls `topnet-core` directly to render the example estates into the pages.
+
+{/* ✍️ YOUR WORDS — What would you love someone else to build on it? Another secrets manager (Bitwarden, Vault), another ingress (Tailscale Funnel, Caddy), a web UI over an estate, something you haven't thought of? */}
+
+<Callout type="note" title="License">
+  Everything is GPL-3.0-or-later, the library crates included. If you ship a program that links a topnet crate, it's GPL too.
+</Callout>
+
+{/* ✍️ YOUR WORDS — Why GPL for you? One or two sentences on what you want to protect by choosing it. */}
+
+## What's next
+
+- **`plan` and `apply`**: show the difference from what's running, then deploy it over SSH and the Cloudflare API.
+- **`doctor` and `status`**: check local tools, credentials and hosts, and show what's running where.
+- **Moving my own projects over**, one at a time, starting with the low-risk ones.
+
+{/* ✍️ YOUR WORDS — What do you want topnetio to become? Where would you like it to be in a year, and who would you love to see using it? */}
+
+## Links
+
+- [topnetio.com](https://topnetio.com): the guide and the examples
+- [docs.topnetio.com/api](https://docs.topnetio.com/api/): the Rust API docs
+- [github.com/clxrityy/topnetio](https://github.com/clxrityy/topnetio): the source
