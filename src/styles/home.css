@@ -446,13 +446,6 @@
 	transition: color 0.4s var(--ease-smooth);
 }
 
-.vital:focus-visible,
-.vital-mini:focus-visible {
-	outline: 2px solid rgb(var(--tone));
-	outline-offset: 4px;
-	border-radius: 8px;
-}
-
 .vital {
 	display: flex;
 	flex-direction: column;
@@ -558,6 +551,13 @@
 	height: 3.5rem;
 	padding: 0 0.4rem;
 	min-width: 0;
+}
+
+.vital:focus-visible,
+.vital-mini:focus-visible {
+	outline: 2px solid rgb(var(--tone));
+	outline-offset: 4px;
+	border-radius: 8px;
 }
 
 .vital-mini-text {

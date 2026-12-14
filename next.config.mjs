@@ -128,7 +128,7 @@ const nextConfig = {
 				destination: "mailto:contact@mjanglin.com",
 				permanent: true,
 				statusCode: 302,
-			}
+			},
 		];
 	},
 };

@@ -45,11 +45,11 @@
 	color: rgb(var(--ro-muted));
 	font-weight: 400;
 }
-.vt-spoiler[open] .vt-summary::after {
-	content: "−";
-}
 .vt-summary:hover::after {
 	color: rgb(var(--ro-text));
+}
+.vt-spoiler[open] .vt-summary::after {
+	content: "−";
 }
 .vt-summary:focus-visible {
 	outline: 2px solid rgb(var(--ro-cold));
