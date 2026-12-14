@@ -1,7 +1,6 @@
 # [mjanglin.com](https://www.mjanglin.com)
 
-![ms](https://api.checklyhq.com/v1/badges/checks/df70e303-b44d-4ce0-b560-cdbef3e1f532?style=for-the-badge&theme=dark&responseTime=true)
-![p](https://api.checklyhq.com/v1/badges/checks/df70e303-b44d-4ce0-b560-cdbef3e1f532?style=for-the-badge&theme=dark)
+[![status](https://img.shields.io/endpoint?url=https%3A%2F%2Fmjanglin.com%2Fapi%2Fvitals%2Fstatus)](https://mjanglin.com/vitals) [![response](https://img.shields.io/endpoint?url=https%3A%2F%2Fmjanglin.com%2Fapi%2Fvitals%2Fresponse)](https://mjanglin.com/vitals)
 
 My website and portfolio.
 
