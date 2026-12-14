@@ -13,7 +13,7 @@
 		"check": "pnpx @biomejs/biome check",
 		"type-check": "tsc --noEmit",
 		"clean": "rm -rf .next && rm -rf node_modules && rm -rf pnpm-lock.yaml",
-		"prepublish": "pnpm clean && pnpm install && pnpm lint &&pnpm type-check && pnpm format && pnpm build && pnpm start",
+		"prepublish": "pnpm clean && pnpm install && pnpm lint && pnpm type-check && pnpm format && pnpm build && pnpm start",
 		"build:analyze": "ANALYZE=true npm run build",
 		"upload:assets": "node scripts/upload-assets.ts"
 	},
@@ -41,7 +41,7 @@
 	},
 	"devDependencies": {
 		"@aws-sdk/client-s3": "^3.1189.0",
-		"@biomejs/biome": "2.6.10",
+		"@biomejs/biome": "2.6.11",
 		"@types/mdx": "^2.0.14",
 		"@types/node": "^26.6.12",
 		"@types/react": "^19.3.3",
@@ -49,10 +49,10 @@
 		"autoprefixer": "^10.7.1",
 		"dotenv": "^18.0.10",
 		"mime": "^4.1.2",
-		"postcss": "^8.5.34",
+		"postcss": "^8.5.35",
 		"tailwindcss": "^4.3.5",
 		"typescript": "^7.0.2",
-		"vercel": "^68.10.0"
+		"vercel": "^69.1.0"
 	},
 	"packageManager": "pnpm@12.14.0"
 }
