@@ -35,6 +35,7 @@ export type VitalsReport = {
 	pulse: {
 		up: boolean;
 		status: number | null;
+		/** null when the probe was refused or never got an answer */
 		responseMs: number | null;
 		rating: Rating | null;
 	};
@@ -68,7 +69,7 @@ type PsiResponse = {
 		categories?: { performance?: { score?: number | null } };
 		audits?: Record<string, { numericValue?: number }>;
 	};
-	error?: { message?: string };
+	error?: { message?: string; details?: { reason?: string }[] };
 };
 
 const CRUX_KEYS: Record<string, VitalKey> = {
@@ -91,15 +92,15 @@ const reading = (key: VitalKey, value: number): Reading => ({
 	rating: rate(key, value),
 });
 
-async function fetchPsi(): Promise<
-	{ ok: true; data: PsiResponse } | { ok: false; reason: string }
-> {
+/**
+ * The PSI response, or null when there isn't one. The cause is only logged, never
+ * shown to visitors. Don't log the URL: it carries the API key.
+ */
+async function fetchPsi(): Promise<PsiResponse | null> {
 	const key = process.env.PAGESPEED_API_KEY;
 	if (!key) {
-		return {
-			ok: false,
-			reason: "Field data needs a PAGESPEED_API_KEY on the server.",
-		};
+		console.error("PageSpeed Insights: PAGESPEED_API_KEY is not set");
+		return null;
 	}
 
 	const url = new URL(PSI_ENDPOINT);
@@ -115,17 +116,17 @@ async function fetchPsi(): Promise<
 		});
 		const data = (await res.json()) as PsiResponse;
 		if (!res.ok || data.error) {
-			return {
-				ok: false,
-				reason: `PageSpeed Insights: ${data.error?.message ?? res.statusText}`,
-			};
+			console.error("PageSpeed Insights request failed", {
+				status: res.status,
+				reason: data.error?.details?.find((d) => d.reason)?.reason ?? null,
+				message: data.error?.message ?? res.statusText,
+			});
+			return null;
 		}
-		return { ok: true, data };
+		return data;
 	} catch (err) {
-		return {
-			ok: false,
-			reason: `PageSpeed Insights unreachable (${(err as Error).name}).`,
-		};
+		console.error("PageSpeed Insights unreachable", (err as Error).name);
+		return null;
 	}
 }
 
@@ -178,6 +179,9 @@ function parseLab(data: PsiResponse): VitalsReport["lab"] {
 
 // ---------- Pulse ----------
 
+/** Statuses that mean a firewall turned the probe away, not that the site is down */
+const REFUSED = new Set([403, 429]);
+
 /** Time to response headers for the homepage, straight from the server. */
 async function probe(): Promise<VitalsReport["pulse"]> {
 	const start = performance.now();
@@ -189,6 +193,18 @@ async function probe(): Promise<VitalsReport["pulse"]> {
 		});
 		const responseMs = Math.round(performance.now() - start);
 		await res.body?.cancel();
+
+		if (REFUSED.has(res.status)) {
+			console.warn("Vitals probe refused", {
+				status: res.status,
+				server: res.headers.get("server"),
+				cfMitigated: res.headers.get("cf-mitigated"),
+				vercelMitigated: res.headers.get("x-vercel-mitigated"),
+			});
+			// The timing would measure the refusal, not the site
+			return { up: true, status: res.status, responseMs: null, rating: null };
+		}
+
 		return {
 			up: res.ok,
 			status: res.status,
@@ -205,10 +221,12 @@ async function probe(): Promise<VitalsReport["pulse"]> {
 export async function getVitalsReport(): Promise<VitalsReport> {
 	const [pulse, psi] = await Promise.all([probe(), fetchPsi()]);
 
-	const field = psi.ok ? parseField(psi.data) : null;
-	const lab = psi.ok ? parseLab(psi.data) : null;
-	let notice: string | null = psi.ok ? null : psi.reason;
-	if (psi.ok && !field) {
+	const field = psi && parseField(psi);
+	const lab = psi && parseLab(psi);
+	let notice: string | null = null;
+	if (!psi) {
+		notice = "Field data is temporarily unavailable.";
+	} else if (!field) {
 		notice = "Not enough Chrome traffic yet for real-user field data.";
 	}
 
