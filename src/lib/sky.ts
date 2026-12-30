@@ -1,14 +1,7 @@
 /** Weather conditions from WMO codes, as used by Open-Meteo. */
 
 export type Condition =
-	| "clear"
-	| "partly"
-	| "cloudy"
-	| "fog"
-	| "drizzle"
-	| "rain"
-	| "snow"
-	| "storm";
+	"clear" | "partly" | "cloudy" | "fog" | "drizzle" | "rain" | "snow" | "storm";
 
 /** WMO weather codes, as used by Open-Meteo. */
 export function describe(code: number): {
