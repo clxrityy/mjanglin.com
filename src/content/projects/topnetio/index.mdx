@@ -1,6 +1,5 @@
 import { r2AssetPath } from "@/utils/assets";
 
-{/* 📸 IMAGE PLACEHOLDER — hero. The file is ready at _assets/topnetio.png (1600×840); run `pnpm upload:assets` to put it on R2 as assets/topnetio.png */}
 <Figure
   src={r2AssetPath("assets/topnetio.png")}
   alt="The topnetio mark: a lowercase t drawn as two edges and a node"
@@ -18,6 +17,8 @@ import { r2AssetPath } from "@/utils/assets";
 topnetio is how I manage the network around my projects: which services run on which machine, which hostnames reach them from the internet, and which services are allowed to talk to each other in private.
 
 All of that lives in a few plain TOML files in git. The `topnet` command reads them and works out what each server should actually run: a Docker Compose file per project, a small stack that runs Cloudflare's tunnel, and the tunnel's routes, DNS records and redirects.
+
+It's an early preview. Today `topnet` checks the config and writes all of those files out; applying them to a server is next.
 
 - **One place.** The whole picture fits in one folder you can read top to bottom.
 - **No open ports.** Traffic comes in through a Cloudflare Tunnel that the server dials out to, so the only open port is SSH.
@@ -58,19 +59,58 @@ topnetio has a small vocabulary, and once it clicks the config reads like a sent
 - A **route** makes a service public on a hostname. It can also be a redirect, like `www` to the apex.
 - A **connect** is a private edge. `connects = ["db.pg"]` means "this service may reach the database's Postgres port", and nothing else may.
 
-{/* ✍️ YOUR WORDS — What does "estate" mean to you? Why that word, and not "infra" or "cluster"? (Also a good spot for where the name topnetio comes from.) */}
-
 ## Ways to use it
 
 <Steps>
 
 ### Install
 
+<Tabs>
+<Tab label="curl">
+
 ```bash
 curl -fsSL https://topnetio.com/install.sh | sh
 ```
 
-There are also dnf and apt repositories, `cargo install topnet`, and a container image. All of them are on [the install page](https://topnetio.com/install/).
+</Tab>
+<Tab label="dnf">
+
+```bash
+sudo dnf config-manager addrepo --from-repofile=https://pkg.topnetio.com/rpm/topnet.repo
+sudo dnf install topnet
+```
+
+</Tab>
+<Tab label="apt">
+
+```bash
+sudo curl -fsSLo /etc/apt/keyrings/topnet.asc https://pkg.topnetio.com/topnet.asc
+sudo curl -fsSLo /etc/apt/sources.list.d/topnet.sources https://pkg.topnetio.com/deb/topnet.sources
+sudo apt update && sudo apt install topnet
+```
+
+</Tab>
+<Tab label="cargo">
+
+```bash
+cargo install topnet
+```
+
+</Tab>
+<Tab label="docker">
+
+```bash
+docker run --rm -v "$PWD:/estate" ghcr.io/clxrityy/topnet validate
+```
+
+</Tab>
+</Tabs>
+
+- **curl** is for macOS and Linux, **dnf** for Fedora 41 and later, and **apt** for Debian and Ubuntu.
+- **cargo** builds it from source. `cargo binstall topnet` downloads a prebuilt binary instead.
+- **docker** installs nothing. It checks the config in the folder you run it from.
+
+[The install page](https://topnetio.com/install/) covers RHEL and the release files.
 
 ### Start an estate
 
@@ -82,7 +122,7 @@ This writes a commented `topnet.toml` and one example project.
 
 ### Describe a project
 
-Here is the real config for [hbd](https://hbd.clxrity.xyz), my Discord birthday bot. It's a Next.js app with a private Postgres database:
+Here is a shortened version of the config for [hbd](https://hbd.clxrity.xyz), my Discord birthday bot. It's a Next.js app with a private Postgres database:
 
 ```toml title="projects/hbd.toml"
 project = "hbd"
@@ -102,7 +142,7 @@ connects = ["db.pg"]
 env = { PGHOST = "${db.pg.host}", PGPORT = "${db.pg.port}" }
 ```
 
-The database has no route, so nothing outside the project can reach it. `connects = ["db.pg"]` gives the web app a private network to it, and `${db.pg.host}` fills in the database's private name.
+The database has no route, so nothing outside the project can reach it. `connects = ["db.pg"]` gives the web app a private network to it, and `${db.pg.host}` fills in the database's private name. The [full file](https://github.com/clxrityy/topnetio/blob/master/examples/showcase/projects/hbd.toml) is in the repo.
 
 ### Check it, then look at what it would do
 
@@ -120,20 +160,18 @@ topnet render
 </Steps>
 
 <Callout type="tip" title="See real output">
-  [topnetio.com/examples](https://topnetio.com/examples/) walks through three real projects on one server: this site, hbd and [Daily Set](https://set.clxrity.xyz). Every snippet of generated output on those pages is produced by the current compiler when the site is built, so it never goes stale.
+  [topnetio.com/examples](https://topnetio.com/examples/) walks through three real projects on one server: topnetio.com itself, hbd and [Daily Set](https://set.clxrity.xyz). Every snippet of generated output on those pages is produced by the current compiler when the site is built, so it never goes stale.
 </Callout>
-
-{/* ✍️ YOUR WORDS — How do you actually use it day to day? Adding a new project, moving one between servers, the commands you run most, what your own estate repo looks like. */}
 
 ## Ways to build on it
 
-`topnet` is a thin CLI over library crates, and they're meant to be built on.
+`topnet` is a thin CLI over library crates, and they're meant to be built on. All of them are on [crates.io](https://crates.io/crates/topnet-core).
 
 | Crate | What it does |
 | --- | --- |
 | `topnet-core` | The model: config schema, validation, provider traits and the compiler. No IO at all. |
 | `topnet-secrets` | Secret resolvers: 1Password (`op`), and a fake for tests. |
-| `topnet-providers` | Transports and ingress appliers. |
+| `topnet-providers` | Transports and ingress appliers: local, and fakes for tests. |
 | `topnet` | The CLI. |
 
 Because `topnet-core` does no IO, the whole pipeline runs in memory, from config files in to rendered files out. That makes it easy to embed and to test:
@@ -151,21 +189,15 @@ New secrets managers and ingress kinds plug in through the traits in `topnet_cor
 
 topnetio.com uses this itself. The site is built by a small generator in the repo that calls `topnet-core` directly to render the example estates into the pages.
 
-{/* ✍️ YOUR WORDS — What would you love someone else to build on it? Another secrets manager (Bitwarden, Vault), another ingress (Tailscale Funnel, Caddy), a web UI over an estate, something you haven't thought of? */}
-
 <Callout type="note" title="License">
   Everything is GPL-3.0-or-later, the library crates included. If you ship a program that links a topnet crate, it's GPL too.
 </Callout>
-
-{/* ✍️ YOUR WORDS — Why GPL for you? One or two sentences on what you want to protect by choosing it. */}
 
 ## What's next
 
 - **`plan` and `apply`**: show the difference from what's running, then deploy it over SSH and the Cloudflare API.
 - **`doctor` and `status`**: check local tools, credentials and hosts, and show what's running where.
 - **Moving my own projects over**, one at a time, starting with the low-risk ones.
-
-{/* ✍️ YOUR WORDS — What do you want topnetio to become? Where would you like it to be in a year, and who would you love to see using it? */}
 
 ## Links
 

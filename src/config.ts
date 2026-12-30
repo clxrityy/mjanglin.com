@@ -377,7 +377,7 @@ export const projects: Project[] = [
 	{
 		title: "topnetio - Describe the network around your projects once",
 		slug: "dev/topnetio",
-		publishedAt: "2026-12-14",
+		publishedAt: "2026-12-30",
 		mainImage: r2AssetPath("assets/topnetio.png"),
 		preview:
 			"Services, hostnames and private connections for every project, kept as plain TOML in git. topnet renders it into Docker Compose and Cloudflare Tunnel routes, with secrets resolved from 1Password at deploy time.",
