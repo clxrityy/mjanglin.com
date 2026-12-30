@@ -32,13 +32,6 @@ export const docs: DocEntry[] = [
 	{
 		slug: "aster",
 		load: () => import("./aster/index.mdx"),
-		links: [
-			{
-				kind: "repo",
-				label: "Source",
-				href: "https://github.com/clxrityy/aster",
-			},
-		],
 	},
 	{
 		slug: "crateloot",
